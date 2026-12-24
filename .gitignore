@@ -1,0 +1,31 @@
+# Build output
+/target/
+
+# Exports and their work folders: they hold the game's content and must never be committed
+/gta6-export/
+gta6-export/
+*.glb
+*.gltf
+*.obj
+*.mtl
+*.png
+*.jpg
+*.dds
+*.wav
+*.ogg
+failed.txt
+clothes.csv
+designs.csv
+work/
+
+# Game archives, in case one is copied here by mistake
+*.rpf
+*.ttpf
+
+# Editors and systems
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+vendor/sixng-core/Cargo.lock
