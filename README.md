@@ -28,7 +28,7 @@ Download `gta6-extract.exe` from this repository's Releases page if there is one
 2. In a terminal:
 
    ```
-   git clone <this repository>
+   git clone https://github.com/BenjaminEmag/gta6-extractor
    cd gta6-extractor
    cargo build --release
    ```
@@ -97,6 +97,9 @@ of a slower next run.
 
 The raw pictures under `designs` are found by name, so a few unrelated interface pictures (such as map icons)
 can be among them.
+
+`clothes.csv` is written only by a full run, without `--match` or `--limit`, so that a partial run never replaces
+the whole list.
 
 `clothes` also writes `00_default_look.glb` (the body the clothes were fitted on), and `hair` writes it when it
 is missing, because the short hair on the scalp is painted on its head.
