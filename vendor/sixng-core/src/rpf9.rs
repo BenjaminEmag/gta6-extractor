@@ -47,27 +47,6 @@ pub struct Rpf9Header {
     pub unk_28: String,
     pub flags: String,
     pub const_30: u32,
-    /// Heuristic: TOC looks encrypted (high entropy).
-    pub toc_encrypted: bool,
-    pub toc_entropy: f64,
-}
-
-pub fn entropy(b: &[u8]) -> f64 {
-    if b.is_empty() {
-        return 0.0;
-    }
-    let mut c = [0u64; 256];
-    for &x in b {
-        c[x as usize] += 1;
-    }
-    let n = b.len() as f64;
-    c.iter()
-        .filter(|&&v| v > 0)
-        .map(|&v| {
-            let p = v as f64 / n;
-            -p * p.log2()
-        })
-        .sum()
 }
 
 fn u32le(b: &[u8], o: usize) -> u32 {
@@ -83,12 +62,6 @@ pub fn read_header(path: &Path) -> Result<Rpf9Header> {
         bail!("{}: not an RPF9 archive (magic {:08x})", path.display(), magic);
     }
     let toc_end = u32le(&h, 4);
-    let toc_len = (toc_end.saturating_sub(0x40)).min(1 << 20) as usize;
-    let mut toc = vec![0u8; toc_len];
-    f.read_exact(&mut toc).ok();
-    // Use the part after the common 32-byte prefix.
-    let sample = &toc[toc.len().min(32)..toc.len().min(32 + 4096)];
-    let e = entropy(sample);
     Ok(Rpf9Header {
         magic: "RPF9".into(),
         toc_end,
@@ -103,8 +76,6 @@ pub fn read_header(path: &Path) -> Result<Rpf9Header> {
         unk_28: format!("{:08x}", u32le(&h, 0x28)),
         flags: hex(&h[0x2c..0x30]),
         const_30: u32le(&h, 0x30),
-        toc_encrypted: e > 7.0 || (sample.len() < 1024 && e > 6.0),
-        toc_entropy: (e * 1000.0).round() / 1000.0,
     })
 }
 

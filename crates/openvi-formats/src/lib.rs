@@ -53,8 +53,6 @@ pub struct ArchiveHeader {
     pub data_start: u64,
     /// Number of entries the header announces (they stay unnamed: the table of contents is encrypted).
     pub entry_count: u32,
-    /// Whether the table of contents looks encrypted (high entropy). OpenVI never decrypts it.
-    pub toc_encrypted: bool,
 }
 
 /// What a carved resource is, sniffed from its first bytes.
@@ -175,7 +173,6 @@ pub fn read_header(path: &Path) -> Result<ArchiveHeader> {
     Ok(ArchiveHeader {
         data_start: (u64::from(header.toc_end) + 15) & !15,
         entry_count: header.count,
-        toc_encrypted: header.toc_encrypted,
     })
 }
 
@@ -459,17 +456,17 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_plain_header_and_flags_the_encrypted_toc() {
+    fn reads_the_plain_header_alone() {
         let dir = temp_dir("header");
         let archive = dir.join("common.rpf");
-        std::fs::write(&archive, fixtures::archive().0).unwrap();
+        // Cut where the table of contents would start: nothing after the header is needed.
+        std::fs::write(&archive, &fixtures::archive().0[..0x40]).unwrap();
         let result = read_header(&archive);
         std::fs::remove_dir_all(&dir).unwrap();
 
         let header = result.unwrap();
         assert_eq!(header.data_start, fixtures::DATA_START);
         assert_eq!(header.entry_count, 4);
-        assert!(header.toc_encrypted);
     }
 
     #[test]

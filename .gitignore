@@ -1,5 +1,6 @@
 # Build output
 /target/
+/dist/
 
 # Exports and their work folders: they hold the game's content and must never be committed
 /gta6-export/

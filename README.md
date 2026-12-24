@@ -20,9 +20,36 @@ which did the work of understanding the game's file formats. See [Credits](#cred
   half an hour or more when `levels.rpf` (vehicles and most models, about 76 GB) is needed. Later runs reuse
   the index.
 
-## Download or build
+## Download
 
-Download `gta6-extract.exe` from this repository's Releases page if there is one, or build it:
+You do not need to know how to program, and there is nothing to install.
+
+1. Open the [Releases page](https://github.com/BenjaminEmag/gta6-extractor/releases) and download the file that
+   ends in `windows-x64.zip`. (If the page is empty, there is no download yet: see [Build](#build).)
+2. Right-click the zip, choose "Extract All", and open the folder it makes.
+3. Double-click `gta6-extract.exe`.
+4. Press Enter if it found your game, or paste the game folder (the one that holds `packs.rpf`). Then answer the
+   other questions; [Using the menu](#using-the-menu) explains them.
+
+**Windows may warn you** that it protected your PC, because the program is not signed and Windows does not know who
+made it. Before you decide, check that your download is the file from the Releases page:
+
+1. Download the `.sha256` file from the same page and open it with Notepad. It holds a long code.
+2. In the folder with the zip, click the address bar, type `powershell` and press Enter. Then type this, with the name
+   of your zip:
+
+   ```
+   Get-FileHash .\gta6-extract-v0.1.0-windows-x64.zip
+   ```
+
+3. The two codes must be the same (capital letters do not matter). If they differ, delete the zip and download it
+   again.
+
+The same code means that the file is complete and unchanged, not that a program is safe. If you do not want to run
+it, close the warning and build the program from the source instead. Leave SmartScreen and your antivirus on: the
+program does not need them off.
+
+## Build
 
 1. Install Rust from <https://rustup.rs> (stable, 1.90 or newer) and Git.
 2. In a terminal:

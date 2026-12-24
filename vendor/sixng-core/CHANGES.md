@@ -12,3 +12,5 @@ Lashes are told from brows by where they lie, and brows stored right before thei
 Changed: src/texture.rs, `PASSING`: pictures that are read once and thrown away are compressed lightly and stay in memory (src/atomic.rs, `write_passing`).
 Changed: src/export.rs, `HIGH_RES_BAKES`: several 4K bakes may run at once (one by default, as before); `part_albedo`: a body part's own
 skin texture and bump map, as upper body and legs can bind the same stand-in.
+Changed (gta6-extract, December 2026): src/rpf9.rs reads the 64 byte header only. It used to read up to 1 MB of the encrypted table of contents
+as well, to measure how random it looked; it never decrypted it, and nothing used the answer.

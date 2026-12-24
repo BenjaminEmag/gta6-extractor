@@ -17,7 +17,8 @@ Changes (GPL-3.0 section 5), made in December 2026:
   - vendor/sixng-core: all code that read the game's encrypted table of contents or the game's program file
     was removed (src/gamecipher.rs, src/rpf9toc.rs, src/gameexe.rs, src/scriptcode.rs); the functions that
     used it now always take the path they already had for when it is not available. Comments naming
-    addresses in the game's program were removed. The example programs were left out. Earlier changes by
+    addresses in the game's program were removed. Of an archive's header and table of contents, only the plain
+    header is read (src/rpf9.rs). The example programs were left out. Earlier changes by
     OpenVI are listed in vendor/sixng-core/CHANGES.md.
   - crates/openvi-formats: the clothes exporter can list what it would write (player_jobs, player_styles,
     design_list), takes a count limit, and follows the thread pool's size; pack is public; a weapon_glb
