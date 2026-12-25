@@ -149,6 +149,9 @@ Also not offered:
 ## What it does not do
 
 - It does not decrypt anything, and there is no option to. What the game keeps encrypted is skipped.
+- It does not read the archives' encrypted tables of contents. Since 0.1.0 it reads only the 64-byte header in front
+  of them, and then the plain data after them. The earlier source version (before the 0.1.0 release) also read part
+  of the encrypted table, up to 1 MB per archive, to measure how random it looks. It did not decrypt it.
 - It contains no game files, and nothing extracted from the game.
 - It is not for online play, cheating or modding the game: it only writes files to look at.
 - Do not share what you extract. The models, pictures and names belong to their owners. Use them only for
