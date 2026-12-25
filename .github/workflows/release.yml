@@ -23,6 +23,7 @@ jobs:
       - name: Test sixng-core
         run: cargo test --manifest-path vendor/sixng-core/Cargo.toml --lib
       - name: Build and pack
+        shell: powershell
         run: ./package.ps1
       - name: Check that the tag, the version and the release notes belong together
         shell: bash
