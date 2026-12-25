@@ -60,8 +60,12 @@ $when = [DateTimeOffset]::Parse((git log -1 --format=%cI), [Globalization.Cultur
 $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
 try {
     foreach ($entry in $files.GetEnumerator()) {
-        $made = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $entry.Value, $entry.Key)
+        $made = $archive.CreateEntry($entry.Key)
         $made.LastWriteTime = $when
+        $bytes = [IO.File]::ReadAllBytes($entry.Value)
+        $stream = $made.Open()
+        $stream.Write($bytes, 0, $bytes.Length)
+        $stream.Dispose()
     }
 } finally { $archive.Dispose() }
 
