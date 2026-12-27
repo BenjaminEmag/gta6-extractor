@@ -39,7 +39,7 @@ made it. Before you decide, check that your download is the file from the Releas
    of your zip:
 
    ```
-   Get-FileHash .\gta6-extract-v0.1.0-windows-x64.zip
+   Get-FileHash .\gta6-extract-v0.2.0-windows-x64.zip
    ```
 
 3. The two codes must be the same (capital letters do not matter). If they differ, delete the zip and download it

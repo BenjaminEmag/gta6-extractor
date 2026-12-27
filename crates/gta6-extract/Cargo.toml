@@ -1,6 +1,6 @@
 [package]
 name = "gta6-extract"
-version = "0.1.0"
+version = "0.2.0"
 description = "Extracts clothes, hair, designs and models from your own copy of GTA VI, without decrypting anything"
 license = "GPL-3.0-only"
 edition = "2024"
