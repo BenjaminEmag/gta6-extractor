@@ -1,4 +1,4 @@
-sixng-core of https://github.com/holdmysocks/SixNG, commit cee1b17a89024c4874d4928d74c968c008bb197d (0.53.2), GPL-3.0.
+sixng-core of https://github.com/holdmysocks/SixNG, commit a9c0515a64ecf4c3183194d58ca195c2253faf68 (0.56.0), GPL-3.0.
 Changed: the reading of the encrypted table of contents is removed (OpenVI). Cargo.toml no longer needs SixNG's workspace.
 Removed (gta6-extract, December 2026): src/gamecipher.rs, src/rpf9toc.rs, src/gameexe.rs and src/scriptcode.rs, the examples, and the code
 that only served them (shop prices and labels, story flow, hair strand tables, cloth pairings, face network ids, movie names,
@@ -14,3 +14,5 @@ Changed: src/export.rs, `HIGH_RES_BAKES`: several 4K bakes may run at once (one 
 skin texture and bump map, as upper body and legs can bind the same stand-in.
 Changed (gta6-extract, December 2026): src/rpf9.rs reads the 64 byte header only. It used to read up to 1 MB of the encrypted table of contents
 as well, to measure how random it looked; it never decrypted it, and nothing used the answer.
+Changed: src/fabric.rs, the normal map of a garment whose texture is unfolded both ways fills the whole canvas; `move_stitches`: stitches
+follow their own fabric triangle, as the lists here are sorted; lenses, sheer cloth, stretched slivers and zipper strips.

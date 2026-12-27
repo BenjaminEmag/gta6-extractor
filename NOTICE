@@ -11,7 +11,7 @@ This program is a modified version of, and is based on, two works licensed under
     crates/openvi-engine and crates/openvi-formats come from OpenVI (version 0.31.0 of those crates).
 
   SixNG, by its contributors, https://github.com/holdmysocks/SixNG
-    vendor/sixng-core is SixNG's sixng-core, commit cee1b17a89024c4874d4928d74c968c008bb197d (0.53.2).
+    vendor/sixng-core is SixNG's sixng-core, commit a9c0515a64ecf4c3183194d58ca195c2253faf68 (0.56.0).
 
 Changes (GPL-3.0 section 5), made in December 2026:
   - vendor/sixng-core: all code that read the game's encrypted table of contents or the game's program file

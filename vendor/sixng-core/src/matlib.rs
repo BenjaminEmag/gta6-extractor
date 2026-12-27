@@ -594,6 +594,7 @@ impl Library {
         fn pick<T: Copy>(own: &[Param<T>], base: Option<&[Param<T>]>, name: u32, index: u8, sub: usize) -> Option<T> {
             own.iter()
                 .find(|x| x.0 == name && x.1 == index && x.2 as usize == sub)
+                .or_else(|| own.iter().find(|x| x.0 == name && x.1 == index && x.2 == 255))
                 .or_else(|| base?.iter().find(|x| x.0 == name && x.1 == index))
                 .map(|x| x.3)
         }
@@ -618,7 +619,7 @@ impl Library {
                 let metallic = f("tintmaskmetallic", l).unwrap_or(0.0);
                 let flags = pick(&p.ints, base.map(|b| &b.ints[..]), j("tintmaskflags"), l, sub)
                     .or_else(|| d.int(j("tintmaskflags")))
-                    .unwrap_or(0) as u32;
+                    .unwrap_or(8) as u32;
                 Some(Layer {
                     layer: l,
                     mask_map: format!("{mask:016x}"),
@@ -852,7 +853,7 @@ impl Library {
         let p = self.presets.get(&preset)?;
         let base = p.bases.get(sub).and_then(|b| self.base.get(b));
         fn pick<T: Copy>(own: &[Param<T>], base: Option<&[Param<T>]>, name: u32, index: u8, sub: usize) -> Option<T> {
-            let ok_idx = |x: &Param<T>| x.1 == index || (index == 255 && x.1 == 0) || (index == 0 && x.1 == 255);
+            let ok_idx = |x: &Param<T>| x.1 == index || x.1 == 255 || (index == 255 && x.1 == 0);
             own.iter()
                 .find(|x| x.0 == name && ok_idx(x) && x.2 as usize == sub)
                 .or_else(|| own.iter().find(|x| x.0 == name && ok_idx(x) && x.2 == 255))
@@ -1535,8 +1536,9 @@ mod tests {
         // tint-mask layers: the base material has layer 1 (mask, opacity, tint); the preset overrides its opacity and tint for sub-material 0 and inverts it
         let b = lib.base.get_mut(&0x11).unwrap();
         b.textures.push((j("tintmaskmap"), 1, 255, 0xcc));
-        b.textures.push((j("tintmaskmap"), 2, 255, 0xdd)); // no opacity: not a layer
+        b.textures.push((j("tintmaskmap"), 2, 255, 0xdd)); // explicit 0 opacity: not a layer
         b.floats.push((j("tintmaskopacity"), 1, 255, 0.5));
+        b.floats.push((j("tintmaskopacity"), 2, 255, 0.0));
         b.floats.push((j("tintmaskscale"), 2, 255, 4.0));
         b.colours.push((j("tintmasktint"), 1, 255, 0xff00_00ff));
         let p = lib.presets.get_mut(&0x22).unwrap();
@@ -1663,6 +1665,32 @@ mod tests {
         assert_eq!((l.len(), l[0].opacity, l[0].scale), (1, 1.0, [Some(1.0), Some(3.0)]));
         // roughness stays 0.5 when missing, although the file's default is 0
         assert_eq!(lib.surface(0x22, 0), Some([0.0, 0.5]));
+    }
+
+    #[test]
+    fn empty_defaults_still_fall_back_to_retail_tintmask_opacity_and_flags() {
+        let j = crate::meta7a::joaat;
+        let mut lib = Library::default(); // empty `defaults`, e.g. without game exe TOC
+        lib.base.insert(0x11, Record::default());
+        let mut p = Record::default();
+        p.bases[0] = 0x11;
+        // Layer 0 sets explicit opacity; layers 1 & 2 omit opacity and flags (retail default 1.0 / 8)
+        p.textures.push((j("tintmaskmap"), 0, 0, 0x101));
+        p.textures.push((j("tintmaskmap"), 1, 0, 0x102));
+        p.textures.push((j("tintmaskmap"), 2, 0, 0x103));
+        p.floats.push((j("tintmaskopacity"), 0, 0, 1.0));
+        p.colours.push((j("tintmasktint"), 0, 0, 0xff40_6080));
+        p.colours.push((j("tintmasktint"), 1, 0, 0xff30_5040));
+        p.colours.push((j("tintmasktint"), 2, 0, 0xff20_3040));
+        lib.presets.insert(0x22, p);
+        let ls = lib.layers(0x22, 0);
+        assert_eq!(ls.len(), 3);
+        for (idx, l) in ls.iter().enumerate() {
+            assert_eq!(l.layer as usize, idx);
+            assert_eq!(l.opacity, 1.0);
+            assert_eq!(l.flags, 8);
+            assert!(!l.invert);
+        }
     }
 
     #[test]
@@ -1856,6 +1884,7 @@ mod tests {
         base.tiles[0] = 0x33;
         // Surface-only tint-mask layer (albedo opacity 0, roughness/metallic opacities > 0)
         base.textures.push((j("tintmaskmap"), 0, 255, 0x1111_2222_3333_4444));
+        base.floats.push((j("tintmaskopacity"), 0, 255, 0.0));
         base.floats.push((j("tintmaskroughness"), 0, 255, 0.2));
         base.floats.push((j("tintmaskroughnessopacity"), 0, 255, 0.8));
         base.floats.push((j("tintmaskmetallic"), 0, 255, 1.0));

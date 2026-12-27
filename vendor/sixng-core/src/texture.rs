@@ -889,6 +889,7 @@ pub fn save_png(path: &Path, rgba: &[u8], w: u32, h: u32) -> Result<()> {
     {
         use image::codecs::png::{CompressionType, FilterType, PngEncoder};
         use image::ImageEncoder;
+        anyhow::ensure!(rgba.len() == w as usize * h as usize * 4, "bad image size");
         let mut buf = Vec::new();
         PngEncoder::new_with_quality(&mut buf, CompressionType::Fast, FilterType::Up).write_image(
             rgba,

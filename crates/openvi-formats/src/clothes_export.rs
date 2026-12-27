@@ -321,6 +321,8 @@ pub fn pack(glb: &Path, dest: &Path, name: &str, limit: u32, colour: Option<[u8;
             None => {
                 // The fourth channel of these holds other numbers, if any.
                 let data = stem.ends_with("_nrm") || stem.ends_with("_mr");
+                // Four tiles in one picture (`_x4`) keep the detail of one that has a tile a picture.
+                let limit = if stem.contains("_x4") { limit * 2 } else { limit };
                 let (small, ending) = small_picture(&source, limit, !data)?;
                 put(&textures.join(format!("{stem}.{ending}")), &small)?;
                 ending

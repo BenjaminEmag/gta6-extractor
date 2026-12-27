@@ -2608,6 +2608,7 @@ mod tests {
             text: Some(text.into()),
             mission: None,
             scene: None,
+            ambient: None,
         };
         let links = DialogueLinks {
             schema_version: 0,

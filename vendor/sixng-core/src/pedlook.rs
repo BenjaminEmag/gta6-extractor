@@ -2370,10 +2370,16 @@ pub(crate) fn merge_catalog_variants(
                 .into_iter()
                 .map(|(old, new)| (format!("{old:016x}"), format!("{new:016x}")))
                 .collect();
+        let state = item
+            .states
+            .first()
+            .map(|s| s.state_id.clone())
+            .filter(|s| !s.is_empty() && s != "00000000");
         let part = LookPart {
             slot: slot_of(&dname),
             drawable: dname,
             item: item.id.clone(),
+            state,
             strands: false,
             guid: item.asset_guid.clone(),
             tint: st.to_part_tint(),
@@ -2964,6 +2970,9 @@ pub struct LookPart {
     pub drawable: String,
     /// Wardrobe item id (hex).
     pub item: String,
+    /// Active wardrobe state hash (`StateName`, 8-hex) when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
     /// The drawable is a strand-hair placeholder (3 vertices): the hair is
     /// the groom asset `guid`.
     pub strands: bool,
@@ -4027,6 +4036,7 @@ fn look_stand_in(t: &Models, a: &ArchiveInfo, ix: &ArchiveIndex, model: &str) ->
                     slot,
                     drawable: (*x).clone(),
                     item: String::new(),
+                    state: None,
                     guid: strands.then(|| format!("{:016x}", crate::meta7a::asset_id(x))),
                     tint: None,
                     colour: None,
@@ -4127,6 +4137,7 @@ fn look_stand_in_hair(t: &Models, a: &ArchiveInfo, ix: &ArchiveIndex, model: &st
             slot: "hair".into(),
             drawable: hair.clone(),
             item: String::new(),
+            state: None,
             guid: Some(format!("{:016x}", crate::meta7a::asset_id(&hair))),
             tint: None,
             colour: None,
@@ -4538,6 +4549,7 @@ fn look_by_cast(game_root: &Path, t: &Models, a: &ArchiveInfo, ix: &ArchiveIndex
                 slot,
                 drawable: (*x).clone(),
                 item: String::new(),
+                state: None,
                 guid: strands.then(|| format!("{:016x}", crate::meta7a::asset_id(x))),
                 tint: None,
                 colour: None,
@@ -4779,6 +4791,7 @@ fn own_look(a: &ArchiveInfo, ix: &ArchiveIndex, model: &str) -> Option<Look> {
         slot,
         drawable,
         item: String::new(),
+        state: None,
         guid: None,
         tint: None,
         colour: None,
@@ -5202,6 +5215,7 @@ fn look_row(
                 let slot_is_hair = slot == "hair";
                 cats.insert(drawable.clone(), p.category_hash);
                 worn_states.insert(drawable.clone(), p.state.clone());
+                let part_state = (!p.state.is_empty() && p.state != "00000000").then(|| p.state.clone());
                 parts.push(LookPart {
                     decorations: vec![],
                     skin_tone: None,
@@ -5212,6 +5226,7 @@ fn look_row(
                     slot,
                     drawable,
                     item: p.item.clone(),
+                    state: part_state,
                     guid: p.guid.clone(),
                     tint: p.tint.clone(),
                     colour: p.colour,
@@ -5249,6 +5264,7 @@ fn look_row(
             slot: slot.into(),
             drawable,
             item: String::new(),
+            state: None,
             strands: false,
             guid: None,
             tint: None,
@@ -5578,6 +5594,7 @@ mod tests {
                 slot: "top".into(),
                 drawable: d.into(),
                 item: String::new(),
+                state: None,
                 strands: false,
                 guid: None,
                 tint: None,
@@ -6324,6 +6341,7 @@ mod tests {
             slot: "badge".into(),
             drawable: "badge_f_000_full".into(),
             item: "1".into(),
+            state: Some("0000aa01".into()),
             strands: false,
             guid: None,
             tint: tint_spec.map(|(pal, rows)| crate::wardrobe::PartTint {
@@ -6392,6 +6410,9 @@ mod tests {
         // Both variants are used by named `cs_officer`, so variant 0 (shared by 2 peds) sorts first.
         assert_eq!(set.variants[0].users.len(), 2);
         assert_eq!(set.variants[0].users[0].ped, "cs_officer");
+        assert_eq!(set.variants[0].part.state.as_deref(), Some("0000aa01"));
+        let ser = serde_json::to_value(&set.variants[0].part).expect("serialize LookPart");
+        assert_eq!(ser["state"].as_str(), Some("0000aa01"));
         assert!(set.variants[0].label.contains("Officer (cs_officer)"));
         assert!(set.variants[0].label.contains("+1 peds"));
         assert!(set.variants[0].summary.contains("tint 11223344:0.0.0"));
@@ -6476,6 +6497,7 @@ mod tests {
             slot: "full".into(),
             drawable: "garmenttest_mr1_000_full".into(),
             item: "00000200".into(),
+            state: None,
             strands: false,
             guid: None,
             tint: Some(crate::wardrobe::PartTint {

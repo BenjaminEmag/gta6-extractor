@@ -2003,21 +2003,51 @@ impl Groom {
         }
     }
 
+    /// Whether the style shape pass will run on generated strands (matching
+    /// `coat_with_mat_map`: active when stored shapes exist and either `twist`
+    /// is populated or `SIXNG_STYLE` overrides it with a positive strength).
+    fn style_active(&self) -> bool {
+        if self.styles.is_empty() {
+            return false;
+        }
+        let k_style = std::env::var("SIXNG_STYLE")
+            .ok()
+            .map(|v| v.parse::<f32>().unwrap_or(1.0).clamp(0.0, 1.0));
+        let strength = k_style.unwrap_or(1.0);
+        !(strength <= 0.0 || (k_style.is_none() && self.twist.len() != self.strands))
+    }
+
     /// How many times each strand is drawn, once per set of shapes.
-    fn shape_sets(&self) -> usize {
+    pub fn shape_sets(&self) -> usize {
         self.styles.len().max(1) / self.shapes_per_set()
     }
 
-    /// Points of a grown strand: the guides', or as many as the stored shapes
-    /// have steps if that is more. The game's own count for shaped strands is
-    /// set at run time; the shapes' steps are what it can show.
-    pub fn grown_points(&self) -> usize {
-        let most = self.styles.iter().map(|s| s.samples.len()).max().unwrap_or(0);
-        if self.points_per_strand < 2 {
-            self.points_per_strand
-        } else {
-            self.points_per_strand.max(most)
+    /// Total strands emitted at full density: `stored_strands * shape_sets`
+    /// when the style shape pass is active (accounting for multi-set shapes
+    /// such as braids), or `stored_strands` otherwise.
+    pub fn grown_strands(&self) -> usize {
+        let sets = if self.style_active() { self.shape_sets() } else { 1 };
+        self.stored_strands().saturating_mul(sets)
+    }
+
+    /// Load the groom's length limit map (`sys +0x80`) from `game_root` when
+    /// one is referenced and not yet loaded.
+    pub fn load_length_map(&mut self, game_root: &std::path::Path) {
+        if self.length_map != 0 && self.limit.map.is_none() {
+            self.limit.map = MatMap::load(game_root, self.length_map).map(std::sync::Arc::new);
         }
+    }
+
+    /// Points of a grown strand: the guides', or as many as the stored shapes
+    /// have steps if that is more (when the style shape pass is active). The
+    /// game's own count for shaped strands is set at run time; the shapes'
+    /// steps are what it can show.
+    pub fn grown_points(&self) -> usize {
+        if !self.style_active() || self.points_per_strand < 2 {
+            return self.points_per_strand;
+        }
+        let most = self.styles.iter().map(|s| s.samples.len()).max().unwrap_or(0);
+        self.points_per_strand.max(most)
     }
 
     /// The coat the game grows from the guides, by the arithmetic of its
@@ -2078,7 +2108,7 @@ impl Groom {
             normals: Vec::new(),
             variants: Vec::new(),
             clumps: Vec::new(),
-            stored: self.stored_strands(),
+            stored: self.grown_strands(),
         };
         let share = share.clamp(0.0, 1.0);
         if share <= 0.0 || k == 0 || self.tri_counts.len() != self.roots.len() || self.roots.is_empty() {
@@ -2792,7 +2822,7 @@ impl Groom {
             "strand_width_m": self.width,
             "taper": self.taper,
             "curl": self.curl,
-            "curl_note": "system +0xF8 and +0x104: unread word, fade-in length, noise amplitude, curl radius, noise and curl frequency; the game's generator reads the first group for scattered strands and the second for clumped ones",
+            "curl_note": "system +0xF8 and +0x104: lean (bend), fade-in length, noise amplitude, curl radius, noise and curl frequency; the game's generator reads the first group for scattered strands and the second for clumped ones",
             "taper_note": "16 width steps from root to tip, each / 255 of the strand width (inferred)",
             "method": "per root triangle, c0 + c1 strands at random barycentric points; every point of a strand is the same barycentric blend of the three guide strands' points. Noise and curl from the groom's style groups, shared within a clump (frame axis: an in-plane root direction standing in for the game's); clumping is not decoded",
         })
@@ -3384,7 +3414,7 @@ pub fn load(a: &crate::game::ArchiveInfo, all: &[crate::scan::Entry], off: u64) 
         .find(|e| e.off == off)
         .ok_or_else(|| anyhow!("no entry at {off:x}"))?;
     let mut g = parse(&Resource::load(&a.path, e)?)?;
-    g.limit.map = MatMap::load(&crate::export::game_root(a), g.length_map).map(std::sync::Arc::new);
+    g.load_length_map(&crate::export::game_root(a));
     Ok(g)
 }
 
@@ -3512,7 +3542,9 @@ pub fn export_grooms_with_conform(
                 }
             };
             let conformed = conform.is_some_and(|f| f(e.off, &mut g));
-            let mat_map = MatMap::load(&crate::export::game_root(a), g.mat_map);
+            let game_root = crate::export::game_root(a);
+            g.load_length_map(&game_root);
+            let mat_map = MatMap::load(&game_root, g.mat_map);
             let name = format!("groom_{:x}", e.off);
             let mut extras = serde_json::json!({"source": e.id, "strands": g.strands, "points_per_strand": g.points_per_strand, "bones": info.bones, "category": info.category, "chain": info.chain, "lod": info.lod,
                 "coordinate_system": "model space (Z-up metres) converted to glTF Y-up (x, z, -y)"});
@@ -5030,5 +5062,42 @@ mod tests {
         let g_fb = parse(&build_res(0, 0, &mono_z)).expect("parse fallback monotonic groom");
         assert_eq!(g_fb.styles.len(), 2);
         assert_eq!(g_fb.styles[0].samples.len(), mono_z.len());
+    }
+
+    #[test]
+    fn multi_set_grown_strands_and_length_map_loader() {
+        let k = 4;
+        let up = |x: f32, y: f32| (0..k).map(move |j| [x, y, 0.02 * j as f32]);
+        let mut g = hanging(k, 0.0, 0.0, false);
+        g.strands = 3;
+        g.points = up(0.0, 0.0).chain(up(0.01, 0.0)).chain(up(0.0, 0.01)).collect();
+        g.w = vec![0.0; 12];
+        g.roots = vec![[0, 1, 2]];
+        g.lengths = vec![0.06; 3];
+        g.tri_counts = vec![[10, 0, 0, 0]];
+        g.head = vec![0u8; 0xC0];
+        g.head[0x54] = 1; // 1 shape per set -> 3 sets
+        g.twist = vec![[128; 4]; 3];
+        let s = Style {
+            lo: [-0.005, -0.005],
+            hi: [0.005, 0.005],
+            samples: vec![0, 512 | (512 << 10) | (2048 << 20), 512 | (512 << 10) | (4095 << 20)],
+        };
+        g.styles = vec![s.clone(), s.clone(), s];
+        assert_eq!(g.stored_strands(), 10);
+        assert_eq!(g.shape_sets(), 3);
+        assert_eq!(g.grown_strands(), 30);
+        let c = g.coat(1.0);
+        assert_eq!(c.stored, 30);
+        assert_eq!(c.guides.len(), 30);
+        // load_length_map is a no-op when length_map == 0 and preserves an existing loaded map.
+        g.length_map = 0;
+        g.load_length_map(std::path::Path::new("."));
+        assert!(g.limit.map.is_none());
+        let existing = std::sync::Arc::new(MatMap::new(1, 1, vec![0, 128, 0, 255]).unwrap());
+        g.length_map = 0x1234_5678;
+        g.limit.map = Some(existing.clone());
+        g.load_length_map(std::path::Path::new("."));
+        assert!(std::sync::Arc::ptr_eq(g.limit.map.as_ref().unwrap(), &existing));
     }
 }

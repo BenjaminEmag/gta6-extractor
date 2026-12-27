@@ -324,6 +324,7 @@ mod tests {
             slot: slot.into(),
             drawable: drawable.into(),
             item: item.into(),
+            state: None,
             strands: false,
             guid: None,
             tint: None,

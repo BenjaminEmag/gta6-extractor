@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use sixng_core::export::{ExportOptions, Workspace};
 use sixng_core::game::ArchiveInfo;
 use sixng_core::scan::{ArchiveIndex, Entry};
+use sixng_core::shops::CatalogItemState;
 use sixng_core::{bodyshape, hairlink, outfit, pedlook, pedtint};
 
 use crate::characters::{CHARACTER_PARTS, label_of_word, parts_index, prepare_outfits};
@@ -264,6 +265,23 @@ const NO_SKIN: [&str; 8] = [
     // A brown hat with pale green parts, on a dark brown one.
     "5043a196905b554f",
 ];
+
+/// How an item is worn in `state`, when it has several models. States that share a model (they only hide other parts of
+/// it) are one way, so a number that tells such states apart goes.
+fn way(states: &[CatalogItemState], state: &CatalogItemState) -> Option<String> {
+    let plain = |label: &str| label.rsplit_once(" (#").map_or(label, |(name, _)| name).to_owned();
+    let mut others = states
+        .iter()
+        .filter(|other| !other.drawable.eq_ignore_ascii_case(&state.drawable))
+        .peekable();
+    others.peek()?;
+    let name = plain(&state.label);
+    Some(if others.any(|other| plain(&other.label) == name) {
+        state.label.clone()
+    } else {
+        name
+    })
+}
 
 pub(crate) fn finish_of(part: &pedlook::LookPart) -> Finish {
     let head = part.slot == "head";
@@ -593,7 +611,7 @@ pub fn items(
                     },
                     label: label_of_word(pedlook::item_word(&name)),
                     colour: part.colour_tag.map(str::to_owned),
-                    state: state.map(|state| state.label.clone()),
+                    state: state.and_then(|state| way(&item.states, state)),
                     owner: outfit::outfit_prefix(&name),
                     choice: Choice {
                         offset: entry.off,
@@ -1052,6 +1070,31 @@ fn is_hair_accessory(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn states_that_share_a_model_are_one_way_to_wear_it() {
+        let state = |label: &str, drawable: &str| CatalogItemState {
+            state_id: "00000000".into(),
+            label: label.into(),
+            drawable: drawable.into(),
+            asset_guid: None,
+            layer: None,
+            hides: vec![],
+            hides_sub: vec![],
+            self_hide_mask: None,
+            rig_presets: vec![],
+            rig_asset_guids: vec![],
+        };
+        let way = |states: &[CatalogItemState]| way(states, &states[0]);
+        let first = state("Default (#1)", "vest_a");
+        assert_eq!(way(&[first.clone(), state("Default (#2)", "vest_a")]), None);
+        let open = [first.clone(), state("Default (#2)", "vest_a"), state("Open", "vest_b")];
+        assert_eq!(way(&open).as_deref(), Some("Default"));
+        assert_eq!(
+            way(&[first, state("Default (#2)", "vest_b")]).as_deref(),
+            Some("Default (#1)")
+        );
+    }
 
     fn tint(row: u8) -> Finish {
         Finish {
